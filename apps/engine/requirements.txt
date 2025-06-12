@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+celery
+redis
+qdrant-client
+langchain
+langchain-community
+python-multipart
+requests
+python-dotenv
