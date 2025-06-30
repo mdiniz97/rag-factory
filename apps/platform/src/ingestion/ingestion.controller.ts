@@ -1,8 +1,23 @@
-import { Controller, Post, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Param,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { IngestionService } from './ingestion.service';
 import { AuthGuard } from '../auth/auth.guard';
 import { IngestDocumentDto } from './dto/ingest-document.dto';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 
 @ApiTags('Ingestion')
 @ApiBearerAuth()
@@ -12,7 +27,7 @@ export class IngestionController {
   constructor(private readonly ingestionService: IngestionService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Ingest a document into the workspace' })
+  @ApiOperation({ summary: 'Ingest raw text into the workspace' })
   async ingest(
     @Param('workspaceId') workspaceId: string,
     @Body() ingestDocumentDto: IngestDocumentDto,
@@ -22,5 +37,27 @@ export class IngestionController {
       ingestDocumentDto.content,
       ingestDocumentDto.metadata,
     );
+  }
+
+  @Post('upload')
+  @ApiOperation({ summary: 'Upload a file (PDF, TXT, etc.)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadFile(
+    @Param('workspaceId') workspaceId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.ingestionService.uploadDocument(workspaceId, file);
   }
 }
