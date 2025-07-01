@@ -2,9 +2,12 @@ fastapi
 uvicorn
 celery
 redis
+python-dotenv
 qdrant-client
 langchain
+langchain-openai
 langchain-community
+minio
+pypdf
 python-multipart
-requests
-python-dotenv
+sentence-transformers
