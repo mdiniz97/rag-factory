@@ -12,6 +12,20 @@ class QueryRequest(BaseModel):
     workspace_id: str
     query: str
 
+class IngestRequest(BaseModel):
+    workspace_id: str
+    document_id: str
+    content: str = None
+    file_path: str = None
+    file_type: str = None
+    metadata: dict = {}
+
+@app.post("/ingest")
+def ingest_document(request: IngestRequest):
+    from worker import process_document
+    task = process_document.delay(request.dict())
+    return {"status": "queued", "task_id": task.id}
+
 @app.get("/")
 def read_root():
     return {"status": "ok", "service": "rag-engine"}

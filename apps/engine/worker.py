@@ -5,6 +5,9 @@ from dotenv import load_dotenv
 from minio import Minio
 from rag import RAGService
 
+# Disable tokenizers parallelism to avoid deadlocks/segfaults in Celery
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
 load_dotenv()
 
 redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -30,11 +33,11 @@ minio_client = Minio(
 
 @celery_app.task(name="process-document")
 def process_document(data):
-    workspace_id = data.get("workspaceId")
-    document_id = data.get("documentId")
+    workspace_id = data.get("workspaceId") or data.get("workspace_id")
+    document_id = data.get("documentId") or data.get("document_id")
     content = data.get("content")
-    file_path = data.get("filePath")
-    file_type = data.get("fileType")
+    file_path = data.get("filePath") or data.get("file_path")
+    file_type = data.get("fileType") or data.get("file_type")
     metadata = data.get("metadata") or {}
     
     print(f"Processing document {document_id} for workspace {workspace_id}")
