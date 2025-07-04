@@ -34,7 +34,7 @@ export class MinioService {
         'Content-Type': mimetype,
       },
     );
-    return `${this.bucketName}/${filename}`;
+    return filename;
   }
 
   async getFileUrl(filename: string) {
