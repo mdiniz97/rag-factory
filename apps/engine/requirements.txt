@@ -11,3 +11,4 @@ minio
 pypdf
 python-multipart
 sentence-transformers
+langchain-qdrant
