@@ -3,7 +3,7 @@ import tempfile
 from celery import Celery
 from dotenv import load_dotenv
 from minio import Minio
-from rag import RAGService
+from services.rag_service import RAGService
 
 # Disable tokenizers parallelism to avoid deadlocks/segfaults in Celery
 os.environ["TOKENIZERS_PARALLELISM"] = "false"

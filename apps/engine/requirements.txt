@@ -12,3 +12,5 @@ pypdf
 python-multipart
 sentence-transformers
 langchain-qdrant
+pydantic-settings
+langchain-huggingface
