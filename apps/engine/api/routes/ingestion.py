@@ -14,5 +14,5 @@ class IngestRequest(BaseModel):
 
 @router.post("/ingest")
 def ingest_document(request: IngestRequest):
-    task = process_document.delay(request.dict())
+    task = process_document.delay(request.model_dump())
     return {"status": "queued", "task_id": task.id}
