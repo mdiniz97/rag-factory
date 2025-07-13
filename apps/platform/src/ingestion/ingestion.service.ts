@@ -1,18 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { MinioService } from './minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import axios from 'axios';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class IngestionService {
-  private engineUrl = process.env.ENGINE_URL || 'http://localhost:8000';
+  private readonly engineUrl: string;
 
   constructor(
-    private minioService: MinioService,
     private prisma: PrismaService,
-  ) {}
+    private minioService: MinioService,
+    private configService: ConfigService,
+  ) {
+    this.engineUrl = this.configService.get<string>(
+      'ENGINE_URL',
+      'http://localhost:8000',
+    );
+  }
 
   async ingestDocument(workspaceId: string, content: string, metadata: any) {
     // Create a text document record
