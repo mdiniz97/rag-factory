@@ -1,42 +1,69 @@
 version: '3.8'
 
 services:
-  postgres:
-    image: postgres:15
+  platform:
+    build:
+      context: ./apps/platform
+      dockerfile: Dockerfile
     ports:
-      - "5432:5432"
+      - '3000:3000'
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: rag_platform
+      - DATABASE_URL=${DATABASE_URL:-postgresql://user:password@postgres:5432/rag_platform?schema=public}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
+      - MINIO_PORT=${MINIO_PORT:-9000}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-minioadmin}
+      - MINIO_BUCKET=${MINIO_BUCKET:-rag-documents}
+      - ENGINE_URL=http://engine-api:8000
+      - PORT=3000
+    depends_on:
+      - engine-api
+
+  engine-api:
+    build:
+      context: ./apps/engine
+      dockerfile: Dockerfile
+    ports:
+      - '8000:8000'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  qdrant:
-    image: qdrant/qdrant
-    ports:
-      - "6333:6333"
-    volumes:
-      - qdrant_data:/qdrant/storage
-
-  redis:
-    image: redis:alpine
-    ports:
-      - "6379:6379"
-
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
+      - ./apps/engine:/app
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    volumes:
-      - minio_data:/data
+      - REDIS_URL=redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/0
+      - QDRANT_URL=http://${QDRANT_HOST:-qdrant}:6333
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-minioadmin}
+      - MINIO_BUCKET=${MINIO_BUCKET:-rag-documents}
+      - MINIO_SECURE=false
+      # LLM Configuration (Defaults to Ollama)
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-ollama}
+      - OLLAMA_EMBEDDING_MODEL=${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      - VECTOR_SIZE=768
 
-volumes:
-  postgres_data:
-  qdrant_data:
-  minio_data:
+  engine-worker:
+    build:
+      context: ./apps/engine
+      dockerfile: Dockerfile
+    command: celery -A worker.celery_app worker --loglevel=info --concurrency=1
+    volumes:
+      - ./apps/engine:/app
+    environment:
+      - REDIS_URL=redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/0
+      - QDRANT_URL=http://${QDRANT_HOST:-qdrant}:6333
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-minioadmin}
+      - MINIO_BUCKET=${MINIO_BUCKET:-rag-documents}
+      - MINIO_SECURE=false
+      # LLM Configuration
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-ollama}
+      - OLLAMA_EMBEDDING_MODEL=${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      - TOKENIZERS_PARALLELISM=false
