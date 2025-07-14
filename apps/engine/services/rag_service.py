@@ -201,9 +201,7 @@ class RAGService:
                     has_acronym = True
             if has_def and has_acronym:
                 score += 2  # extra boost when definition cues and acronym co-occur
-            # Generic phrase boost for common definitional patterns
-            if any(phrase in text for phrase in [" nao violenta", " não violenta"]) and len(base_terms) <= 6:
-                score += 2
+            
             return score
 
         if top_docs:
@@ -310,7 +308,7 @@ class RAGService:
 
         if not valid_docs:
             logger.info("No docs passed lexical filter. Returning NOT FOUND.")
-            return "NÃO ENCONTRADO"
+            return "NOT FOUND"
 
         selected_docs = valid_docs[:5]
 
@@ -329,29 +327,22 @@ class RAGService:
         for i, doc in enumerate(selected_docs):
             chunk_id = f"CHUNK-{i+1}"
             # Use triple quotes to force "literal" interpretation
-            context_parts.append(f"CHUNK-ID: {chunk_id}\nCONTEÚDO:\n\"\"\"\n{doc.page_content}\n\"\"\"")
+            context_parts.append(f"CHUNK-ID: {chunk_id}\nCONTENT:\n\"\"\"\n{doc.page_content}\n\"\"\"")
 
         context_text = "\n\n".join(context_parts)
 
-        # Define strict prompt using Messages
+        system_instruction = """You are an AI assistant focused on answering questions based EXCLUSIVELY on the provided context.
+1. Use ONLY the information from the "CONTENT" blocks below to answer.
+2. If the answer is not in the context, answer: "NOT FOUND".
+3. Cite the source using [CHUNK-ID] for every part of the answer.
+4. Be concise and direct.
+5. If the context is empty, answer "NOT FOUND".
 
-        # ---------------------------------------------------------
-        # STEP 2: Strict Prompt
-        # ---------------------------------------------------------
-        system_instruction = """Você é um assistente de IA focado em responder perguntas com base EXCLUSIVAMENTE no contexto fornecido.
-
-REGRAS OBRIGATÓRIAS:
-1. Use APENAS as informações contidas nos CHUNKS abaixo.
-2. Se a resposta não estiver no contexto, responda: "NÃO ENCONTRADO".
-3. Você PODE sintetizar e resumir as informações, desde que mantenha o sentido original.
-4. Cite a fonte da informação usando o formato [CHUNK-ID] ao final da frase.
-5. NÃO use conhecimento externo.
-
-Formato de Saída:
-<Resposta baseada no contexto> [CHUNK-ID]
+Format:
+<Answer based on context> [CHUNK-ID]
 """
 
-        user_content = f"PERGUNTA: {query_text}\n\nCONTEXTO:\n"
+        user_content = f"QUESTION: {query_text}\n\nCONTEXT:\n"
         for doc in selected_docs:
             chunk_id = f"CHUNK-{doc.metadata.get('chunk_index', '?')}"
             content = doc.page_content.replace("\n", " ")
@@ -368,7 +359,7 @@ Formato de Saída:
             response = llm.invoke(messages)
         except Exception as e:
             # Fallback if invoke fails
-            return "NÃO ENCONTRADO (Erro LLM)"
+            return "NOT FOUND (LLM Error)"
 
         final_answer = response.content if hasattr(response, 'content') else str(response)
         logger.debug(f"Raw LLM Answer: {final_answer}")
@@ -376,8 +367,8 @@ Formato de Saída:
         # STEP 5: Post-LLM Validation
         # Extract the answer part (naive split)
         answer_body = final_answer
-        if "RESPOSTA:" in final_answer:
-            answer_body = final_answer.split("RESPOSTA:")[1].strip()
+        if "ANSWER:" in final_answer:
+            answer_body = final_answer.split("ANSWER:")[1].strip()
 
         # Verify if the answer text is actually in the source docs (Literal Check)
         raw_texts = [normalize(d.page_content) for d in selected_docs]
@@ -403,6 +394,6 @@ Formato de Saída:
 
         if not is_grounded:
             logger.info("Post-check failed (Content not found in source and no CHUNK-ID)")
-            return "NÃO ENCONTRADO"
+            return "NOT FOUND"
 
         return final_answer
