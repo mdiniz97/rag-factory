@@ -15,7 +15,13 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  SwaggerModule.setup('api', app, document, {
+    customJs: [
+      '/api/swagger-ui-bundle.js',
+      '/api/swagger-ui-standalone-preset.js',
+    ],
+    customCssUrl: ['/api/swagger-ui.css'],
+  });
 
   await app.listen(configService.get<number>('PORT') ?? 3000, '0.0.0.0');
 }

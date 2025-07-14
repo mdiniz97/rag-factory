@@ -16,3 +16,8 @@ pydantic-settings
 langchain-huggingface
 pytest
 httpx
+langchain-ollama
+langchain-core<0.3
+langchain-google-genai<2.0
+google-generativeai
+loguru

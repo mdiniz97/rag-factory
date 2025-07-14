@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from main import app
 from api.deps import get_rag_service
 
@@ -45,4 +45,4 @@ def test_query_rag(mock_rag_service):
     assert response.json() == {"answer": "Answer"}
     mock_rag_service.query.assert_called_once_with("ws-1", "question")
 
-from unittest.mock import patch
+

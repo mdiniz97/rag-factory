@@ -4,6 +4,8 @@ from celery import Celery
 from dotenv import load_dotenv
 from minio import Minio
 from services.rag_service import RAGService
+from pypdf import PdfReader
+from loguru import logger
 
 # Disable tokenizers parallelism to avoid deadlocks/segfaults in Celery
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -39,12 +41,12 @@ def process_document(data):
     file_path = data.get("filePath") or data.get("file_path")
     file_type = data.get("fileType") or data.get("file_type")
     metadata = data.get("metadata") or {}
-    
-    print(f"Processing document {document_id} for workspace {workspace_id}")
-    
+
+    logger.info(f"Processing document {document_id} for workspace {workspace_id}")
+
     try:
         text_content = ""
-        
+
         if content:
             text_content = content
         elif file_path:
@@ -52,21 +54,21 @@ def process_document(data):
             with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
                 minio_client.fget_object(minio_bucket, file_path, tmp_file.name)
                 local_path = tmp_file.name
-            
+
             try:
                 if file_type == "application/pdf":
-                    from pypdf import PdfReader
                     reader = PdfReader(local_path)
                     text_content = ""
                     for page in reader.pages:
                         text_content += page.extract_text() + "\n"
+                    logger.debug(f"Extracted text length: {len(text_content)}")
+                    logger.trace(f"First 500 chars: {text_content[:500]}")
                 else:
                     # Default to text/plain or try to read as text
                     with open(local_path, 'r', encoding='utf-8', errors='ignore') as f:
                         text_content = f.read()
             finally:
                 os.remove(local_path)
-        
         if text_content:
             rag_service.ingest_text(workspace_id, text_content, {
                 "document_id": document_id,
@@ -76,7 +78,7 @@ def process_document(data):
             return {"status": "completed", "document_id": document_id}
         else:
             return {"status": "failed", "reason": "No content extracted"}
-            
+
     except Exception as e:
-        print(f"Error processing document: {e}")
+        logger.error(f"Error processing document: {e}")
         return {"status": "failed", "reason": str(e)}
