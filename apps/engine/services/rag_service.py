@@ -166,13 +166,13 @@ class RAGService:
 
         raw_terms = [normalize(t.strip("?.!,:;")) for t in query_text.split() if len(t.strip("?.!,:;")) >= 2]
         raw_terms = list(dict.fromkeys(raw_terms))  # de-dupe preserving order
-        stop_words = {"o","a","os","as","um","uma","de","do","da","em","no","na","que","e","é","eh","para","por","com","não","sim","se","dos","das","ao","aos","aos","às","nao"}
+        stop_words = {"the", "a", "an", "of", "in", "on", "at", "to", "for", "with", "by", "is", "are", "was", "were", "be", "been", "that", "this", "it", "not", "no", "yes", "if", "or", "and"}
         base_terms = [t for t in raw_terms if t not in stop_words]
-        # Add definitional cues when the question is "o que é" / "significa"
+        # Add definitional cues when the question is "what is" / "means"
         lower_query = normalize(query_text)
-        definitional = {"significa","definicao","definição","defini","é","eh"}
-        if "o que" in lower_query or "significa" in lower_query:
-            base_terms.extend(list(definitional))
+        # We keep a set of strong definitional indicators for scoring, but we don't inject them into base_terms
+        definitional = {"means", "definition", "define", "implies", "signifies"}
+        # Removed the logic that injected these into base_terms to avoid noise and over-specification
         base_terms = list(dict.fromkeys(base_terms))
 
         def keyword_score(doc):
@@ -201,7 +201,6 @@ class RAGService:
                     has_acronym = True
             if has_def and has_acronym:
                 score += 2  # extra boost when definition cues and acronym co-occur
-            
             return score
 
         if top_docs:
