@@ -30,11 +30,6 @@ The system is model-agnostic, supporting **Ollama**, **Google Gemini**, and **Op
     - `apps/engine`: Python core for RAG logic.
     - `apps/platform`: NestJS API for management and orchestration.
 
-- **🛠️ Developer Experience**:
-  - **Dockerized**: Modular setup with `docker-compose`.
-  - **Type-Safe**: Full TypeScript support in the platform.
-  - **Clean Code**: Loguru logging, top-level imports, and modular design.
-
 ## Core Concepts
 
 ### 1. Service Tokens
@@ -122,6 +117,7 @@ docker-compose up --build -d
 The services will be available at:
 
 - **Platform API**: `http://localhost:3000`
+- **API Documentation (Swagger)**: `http://localhost:3000/api`
 - **RAG Engine**: `http://localhost:8000`
 - **Qdrant UI**: `http://localhost:6333/dashboard`
 
